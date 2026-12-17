@@ -64,6 +64,11 @@
   .bottom { padding: 14px 12px !important; font-size: 14px; }
   .bottom img { width: 40px; height: 40px; }
 
+  /* 可編輯的影片牆 */
+  .cms-video iframe { aspect-ratio: 9 / 16 !important; }
+  .cms-video.wide iframe { aspect-ratio: 16 / 9 !important; }
+  .cms-video { width: 86vw !important; }
+
   /* 內部資料頁 */
   .adm { width: 100% !important; padding: 0 10px; }
   .adm .bar > * { flex: 1 1 auto; }

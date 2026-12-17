@@ -97,6 +97,30 @@ service cloud.firestore {
         && stamped(request.resource.data);
     }
 
+    // 網站公開內容（公佈欄、幹部介紹、影片…）：所有人可讀，管理者可編輯
+    match /site/{key} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['type','data','updatedAt','updatedBy'])
+        && request.resource.data.type in ['bulletin','fields','officers','text','videos','cards','downloads']
+        && request.resource.data.data is map
+        && stamped(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 資料下載區上傳的檔案（公開下載）
+    match /files/{id} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name','mime','size','data','updatedAt','updatedBy'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.mime is string && request.resource.data.mime.size() <= 200
+        && request.resource.data.size is int && request.resource.data.size <= 716800
+        && request.resource.data.data is string && request.resource.data.data.size() <= 1000000
+        && stamped(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
