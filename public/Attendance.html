@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>內部資料・出席點名</title>
+<link href="Common.css" rel="stylesheet" type="text/css">
+<script type="module" src="auth.js"></script>
+</head>
+<body>
+<div class="top">
+  	  <a href="index.html" class="top">回首頁</a></div>
+  <div class="toplogo">
+	  <img alt="" height="105" src="dfhglogo.png" width="300"></div>
+
+<nav>
+  <ul class="menu">
+     <li class="dropdown">
+   	<a href="#">儀隊簡介</a>
+    <ul class="submenu">
+        <li><a href="HGHistory.html">儀隊歷史</a></li>
+        <li><a href="DFHGHistory.html">鳳陽儀隊沿革</a></li>
+        <li><a href="Officers.html">幹部介紹</a></li>
+      </ul>
+     </li>
+      <li class="dropdown">
+      <a href="#">槍法</a>
+      <ul class="submenu">
+        <li><a href="BRD.html">基本槍法</a></li>
+        <li><a href="ARD.html">特技槍法</a></li>
+      </ul>
+     </li>
+       <li class="dropdown">
+      <a href="#">刀法</a>
+      <ul class="submenu">
+        <li><a href="BSD.html">基本刀法</a></li>
+        <li><a href="ASD.html">特技刀法</a></li>
+      </ul>
+    </li>
+
+    <li><a href="Download.html">資料下載</a></li>
+    <li><a href="ContactUs.html">聯絡我們</a></li>
+     </ul>
+  </nav>
+<h2 class="auto-style1">內部資料・出席點名</h2>
+<link href="admin.css" rel="stylesheet">
+<div class="adm">
+  <nav class="tabs"><a href="Admin.html">隊員名冊</a><a href="Attendance.html" class="on">出席點名</a><a href="Equipment.html">裝備借還</a></nav>
+  <div id="state" class="msg">載入中…</div>
+
+  <section id="panel" hidden>
+    <div class="bar">
+      <button type="button" id="btnNew">＋ 新增點名</button>
+      <span class="muted">每次團練、表演、比賽各點一次名。</span>
+    </div>
+
+    <form id="form" hidden>
+      <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;background:#FAFAFA;border:1px solid #eee;padding:14px;margin:10px 0">
+        <label style="display:flex;flex-direction:column;font-size:14px;color:#555">日期 *<input type="date" name="date" required></label>
+        <label style="display:flex;flex-direction:column;font-size:14px;color:#555">名稱 *<input name="title" required maxlength="50" placeholder="例：週三團練"></label>
+        <label style="display:flex;flex-direction:column;font-size:14px;color:#555">類型<select name="kind"><option>團練</option><option>表演</option><option>比賽</option><option>其他</option></select></label>
+        <label style="display:flex;flex-direction:column;font-size:14px;color:#555">只顯示屆別<select id="cohortFilter"><option value="">全部</option></select></label>
+        <label style="display:flex;flex-direction:column;font-size:14px;color:#555;grid-column:1/-1">備註<input name="note" maxlength="300"></label>
+      </div>
+      <div class="bar">
+        <button type="button" class="ghost" id="btnAllPresent">顯示中的人全部出席</button>
+        <span class="muted" id="markCount"></span>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>姓名</th><th>屆別</th><th>職務</th><th>出缺席</th></tr></thead><tbody id="rollRows"></tbody></table></div>
+      <div class="bar">
+        <button type="submit" id="btnSave">儲存點名</button>
+        <button type="button" class="ghost" id="btnCancel">取消</button>
+      </div>
+    </form>
+
+    <h3>點名紀錄</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>日期</th><th>名稱</th><th>類型</th><th>出席</th><th>遲到</th><th>請假</th><th>缺席</th><th></th></tr></thead>
+      <tbody id="sessionRows"></tbody>
+    </table></div>
+
+    <h3>出席統計</h3>
+    <div class="bar">
+      <label>從 <input type="date" id="from"></label>
+      <label>到 <input type="date" id="to"></label>
+      <select id="kindFilter"><option value="">全部類型</option><option>團練</option><option>表演</option><option>比賽</option><option>其他</option></select>
+      <button type="button" class="ghost" id="btnExport">匯出 CSV</button>
+    </div>
+    <p class="muted">出席率 =（出席＋遲到）÷ 有點到名的次數。只計算期間內的點名。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>姓名</th><th>屆別</th><th>出席</th><th>遲到</th><th>請假</th><th>缺席</th><th>出席率</th></tr></thead>
+      <tbody id="statRows"></tbody>
+    </table></div>
+  </section>
+</div>
+
+<script type="module">
+import { db } from "./auth.js";
+import { $, el, td, btn, requireAdmin, loadRoster, today, downloadCSV, errMsg } from "./admin-common.js";
+import { collection, doc, getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const STATUS = [["present", "出席"], ["late", "遲到"], ["leave", "請假"], ["absent", "缺席"]];
+let me, roster = [], sessions = [], editingId = null, marks = {};
+
+requireAdmin(async who => {
+  me = who;
+  [roster] = await Promise.all([loadRoster(), loadSessions()]);
+  const cohorts = [...new Set(roster.map(m => m.cohort).filter(Boolean))];
+  cohorts.forEach(c => $("cohortFilter").append(el("option", {}, c)));
+  renderStats();
+});
+
+async function loadSessions() {
+  const snap = await getDocs(collection(db, "sessions"));
+  sessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  sessions.sort((a, b) => b.date.localeCompare(a.date) || (a.title || "").localeCompare(b.title || ""));
+  renderSessions(); renderStats();
+}
+
+function counts(s) {
+  const c = { present: 0, late: 0, leave: 0, absent: 0 };
+  Object.values(s.marks || {}).forEach(v => { if (v in c) c[v]++; });
+  return c;
+}
+
+function renderSessions() {
+  const body = $("sessionRows"); body.replaceChildren();
+  if (!sessions.length) body.append(el("tr", {}, el("td", { colspan: "8", class: "muted" }, "還沒有點名紀錄。")));
+  for (const s of sessions) {
+    const c = counts(s);
+    body.append(el("tr", {},
+      td(s.date), td(s.title), td(s.kind),
+      td(String(c.present)), td(String(c.late)), td(String(c.leave)), td(String(c.absent)),
+      el("td", { style: "white-space:nowrap" }, btn("編輯", "ghost", () => openForm(s)), " ",
+        btn("刪除", "danger", () => removeSession(s)))));
+  }
+}
+
+function openForm(s) {
+  editingId = s ? s.id : null;
+  marks = s ? { ...(s.marks || {}) } : {};
+  const f = $("form"); f.reset(); f.hidden = false;
+  f.elements.date.value = s ? s.date : today();
+  f.elements.title.value = s ? s.title : "";
+  f.elements.kind.value = s ? s.kind : "團練";
+  f.elements.note.value = s ? (s.note || "") : "";
+  renderRoll();
+  f.scrollIntoView({ behavior: "smooth" });
+}
+
+function visibleMembers() {
+  const c = $("cohortFilter").value;
+  return roster.filter(m => !c || m.cohort === c || marks[m.id]);
+}
+
+function renderRoll() {
+  const body = $("rollRows"); body.replaceChildren();
+  const list = visibleMembers();
+  if (!list.length) body.append(el("tr", {}, el("td", { colspan: "4", class: "muted" }, "名冊裡還沒有隊員，請先到「隊員名冊」新增。")));
+  for (const m of list) {
+    const seg = el("span", { class: "seg" });
+    for (const [v, label] of STATUS) {
+      const b = btn(label, marks[m.id] === v ? "on" : "", () => {
+        if (marks[m.id] === v) delete marks[m.id]; else marks[m.id] = v;
+        renderRoll();
+      });
+      b.dataset.v = v;
+      seg.append(b);
+    }
+    body.append(el("tr", {}, td(m.name), td(m.cohort || ""), td(m.role || ""), td(seg)));
+  }
+  $("markCount").textContent = `已點 ${Object.keys(marks).length} 人（沒點到的人不會記錄）`;
+}
+$("cohortFilter").addEventListener("change", renderRoll);
+$("btnAllPresent").onclick = () => { visibleMembers().forEach(m => { if (!marks[m.id]) marks[m.id] = "present"; }); renderRoll(); };
+$("btnNew").onclick = () => openForm(null);
+$("btnCancel").onclick = () => { $("form").hidden = true; editingId = null; };
+
+$("form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const f = ev.target;
+  const data = {
+    date: f.elements.date.value, title: f.elements.title.value.trim(), kind: f.elements.kind.value,
+    note: f.elements.note.value.trim(), marks, updatedAt: serverTimestamp(), updatedBy: me.email
+  };
+  if (!data.date || !data.title) return;
+  $("btnSave").disabled = true;
+  try {
+    if (editingId) await updateDoc(doc(db, "sessions", editingId), data);
+    else await addDoc(collection(db, "sessions"), data);
+    f.hidden = true; editingId = null;
+    await loadSessions();
+  } catch (e) { alert("儲存失敗：" + errMsg(e)); }
+  finally { $("btnSave").disabled = false; }
+});
+
+async function removeSession(s) {
+  if (!confirm(`刪除「${s.date} ${s.title}」的點名紀錄？`)) return;
+  try { await deleteDoc(doc(db, "sessions", s.id)); await loadSessions(); }
+  catch (e) { alert("刪除失敗：" + errMsg(e)); }
+}
+
+function statRows() {
+  const from = $("from").value, to = $("to").value, kind = $("kindFilter").value;
+  const inRange = sessions.filter(s => (!from || s.date >= from) && (!to || s.date <= to) && (!kind || s.kind === kind));
+  return roster.map(m => {
+    const c = { present: 0, late: 0, leave: 0, absent: 0 };
+    inRange.forEach(s => { const v = (s.marks || {})[m.id]; if (v in c) c[v]++; });
+    const total = c.present + c.late + c.leave + c.absent;
+    const rate = total ? Math.round((c.present + c.late) / total * 100) + "%" : "—";
+    return [m.name, m.cohort || "", c.present, c.late, c.leave, c.absent, rate];
+  });
+}
+function renderStats() {
+  const body = $("statRows"); body.replaceChildren();
+  for (const r of statRows()) {
+    const tr = el("tr", {}, ...r.map(v => td(String(v))));
+    const pct = parseInt(r[6]);
+    if (!isNaN(pct) && pct < 70) tr.lastChild.replaceChildren(el("span", { class: "pill bad" }, r[6]));
+    body.append(tr);
+  }
+}
+["from", "to", "kindFilter"].forEach(id => $(id).addEventListener("change", renderStats));
+$("btnExport").onclick = () => downloadCSV("鳳陽儀隊出席統計.csv", ["姓名", "屆別", "出席", "遲到", "請假", "缺席", "出席率"], statRows());
+</script>
+
+<div class="bottom">
+新北市立丹鳳高中(New Taipei Municipal DanFeng High School)校網:<a href="https://www.dfsh.ntpc.edu.tw">https://www.dfsh.ntpc.edu.tw</a><br>
+學校地址:新北市新莊區龍安路72號 No.72, Long-an Rd., Sinjhuang Dist., New Taipei City 242, Taiwan (R.O.C.)<br>
+建議最佳瀏覽環境：Chrome 62 以上版本、Firefox 56 以上版本、Microsoft Edge<br>
+<a href="https://www.instagram.com/dfhg_12th/" target="_blank">
+  <img src="igicon.png" alt="Instagram" width="50" height="50">
+</a>
+<a href="https://www.facebook.com/DanFengHonorGuard/?locale=zh_TW" target="_blank">
+  <img src="fbicon.png" alt="Facebook" width="50" height="50">
+</a>
+<a href="https://www.youtube.com/channel/UCVEa0QfSH1rotoecm9xxG8w" target="_blank">
+  <img src="yticon.png" alt="YouTube" width="50" height="50">
+</a>
+<a href="https://mail.google.com/mail/u/0/?view=cm&fs=1&to=dfhg10th@gmail.com&su" target="_blank">
+  <img src="mailicon.png" alt="Mail" width="50" height="50">
+</a>
+	 </div>
+
+</body>
+
+</html>

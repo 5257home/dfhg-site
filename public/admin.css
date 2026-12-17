@@ -1,0 +1,32 @@
+.adm{width:92%;max-width:1100px;margin:0 auto 30px;font-family:"Microsoft JhengHei",sans-serif;line-height:1.6}
+.adm .msg{background:#FFF4E5;border-left:5px solid #F26C0D;padding:14px 18px;margin:16px 0}
+.adm button{font:inherit;cursor:pointer;border:0;border-radius:4px;padding:6px 14px;background:#FF9900;color:#fff}
+.adm button:hover{background:#e57c00}
+.adm button.ghost{background:#fff;color:#F26C0D;border:1px solid #F26C0D}
+.adm button.danger{background:#fff;color:#c0392b;border:1px solid #c0392b}
+.adm .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.adm input,.adm textarea{font:inherit;padding:5px 8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box}
+.adm .bar input[type=search]{flex:1;min-width:180px}
+.adm table{width:100%;border-collapse:collapse}
+.adm th{background:#F26C0D;color:#fff;padding:8px;white-space:nowrap;text-align:left}
+.adm td{padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}
+.adm tbody tr:nth-child(even){background:#F7F7F7}
+.adm .tablewrap{overflow-x:auto}
+.adm form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:#FAFAFA;border:1px solid #eee;padding:14px;margin:10px 0}
+.adm form.grid label{display:flex;flex-direction:column;font-size:14px;color:#555}
+.adm form.grid .full{grid-column:1/-1}
+.adm h3{color:#F26C0D;border-bottom:2px solid #FF9900;padding-bottom:4px;margin-top:30px}
+.adm .muted{color:#888;font-size:14px}
+[hidden]{display:none!important}
+.adm .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.adm .tabs a{padding:6px 16px;border-radius:4px 4px 0 0;border-bottom:3px solid #eee;color:#555;text-decoration:none}
+.adm .tabs a.on{border-color:#F26C0D;color:#F26C0D;font-weight:bold}
+.adm select{font:inherit;padding:5px 8px;border:1px solid #ccc;border-radius:4px}
+.adm .pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:13px;white-space:nowrap}
+.adm .ok{background:#E8F5E9;color:#2E7D32}.adm .warn{background:#FFF8E1;color:#B26A00}.adm .bad{background:#FDECEA;color:#C62828}.adm .info{background:#E3F2FD;color:#1565C0}
+.adm .seg{display:inline-flex;border:1px solid #ddd;border-radius:4px;overflow:hidden}
+.adm .seg button{background:#fff;color:#555;border-radius:0;padding:4px 10px;border-right:1px solid #ddd}
+.adm .seg button:last-child{border-right:0}
+.adm .seg button.on{color:#fff}
+.adm .seg button.on[data-v=present]{background:#43A047}.adm .seg button.on[data-v=late]{background:#FB8C00}.adm .seg button.on[data-v=leave]{background:#1E88E5}.adm .seg button.on[data-v=absent]{background:#E53935}
+.adm tr.overdue td{background:#FDECEA!important}

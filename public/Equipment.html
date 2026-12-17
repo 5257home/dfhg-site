@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>內部資料・裝備借還</title>
+<link href="Common.css" rel="stylesheet" type="text/css">
+<script type="module" src="auth.js"></script>
+</head>
+<body>
+<div class="top">
+  	  <a href="index.html" class="top">回首頁</a></div>
+  <div class="toplogo">
+	  <img alt="" height="105" src="dfhglogo.png" width="300"></div>
+
+<nav>
+  <ul class="menu">
+     <li class="dropdown">
+   	<a href="#">儀隊簡介</a>
+    <ul class="submenu">
+        <li><a href="HGHistory.html">儀隊歷史</a></li>
+        <li><a href="DFHGHistory.html">鳳陽儀隊沿革</a></li>
+        <li><a href="Officers.html">幹部介紹</a></li>
+      </ul>
+     </li>
+      <li class="dropdown">
+      <a href="#">槍法</a>
+      <ul class="submenu">
+        <li><a href="BRD.html">基本槍法</a></li>
+        <li><a href="ARD.html">特技槍法</a></li>
+      </ul>
+     </li>
+       <li class="dropdown">
+      <a href="#">刀法</a>
+      <ul class="submenu">
+        <li><a href="BSD.html">基本刀法</a></li>
+        <li><a href="ASD.html">特技刀法</a></li>
+      </ul>
+    </li>
+
+    <li><a href="Download.html">資料下載</a></li>
+    <li><a href="ContactUs.html">聯絡我們</a></li>
+     </ul>
+  </nav>
+<h2 class="auto-style1">內部資料・裝備借還</h2>
+<link href="admin.css" rel="stylesheet">
+<div class="adm">
+  <nav class="tabs"><a href="Admin.html">隊員名冊</a><a href="Attendance.html">出席點名</a><a href="Equipment.html" class="on">裝備借還</a></nav>
+  <div id="state" class="msg">載入中…</div>
+
+  <section id="panel" hidden>
+    <div id="overdueBox" class="msg" hidden></div>
+
+    <div class="bar">
+      <input type="search" id="q" placeholder="搜尋編號、借用人…">
+      <select id="kindFilter"><option value="">全部種類</option></select>
+      <select id="statusFilter"><option value="">全部狀態</option><option value="in">在庫</option><option value="out">借出中</option><option value="overdue">逾期未還</option></select>
+      <button type="button" id="btnAddEq">＋ 新增裝備</button>
+    </div>
+
+    <form id="eqForm" class="grid" hidden>
+      <label>種類 *<input name="kind" required maxlength="20" list="kindList" placeholder="禮槍、指揮刀、制服…"></label>
+      <label class="full">編號 *（可一次輸入多個，用逗號或換行分開）<textarea name="codes" rows="2" required placeholder="例：G01, G02, G03"></textarea></label>
+      <label class="full">備註<input name="note" maxlength="300"></label>
+      <div class="full bar" style="margin:0"><button type="submit">儲存</button><button type="button" class="ghost" id="btnEqCancel">取消</button></div>
+    </form>
+    <datalist id="kindList"><option>禮槍</option><option>指揮刀</option><option>旗</option><option>制服</option><option>白手套</option><option>靴子</option></datalist>
+
+    <form id="loanForm" class="grid" hidden>
+      <label>裝備<input name="eqLabel" readonly></label>
+      <label>借用人 *<select name="memberId" required><option value="">請選擇</option></select></label>
+      <label>借出日 *<input type="date" name="outDate" required></label>
+      <label>應還日<input type="date" name="dueDate"></label>
+      <label class="full">備註<input name="note" maxlength="300" placeholder="例：校慶表演用"></label>
+      <div class="full bar" style="margin:0"><button type="submit">確認借出</button><button type="button" class="ghost" id="btnLoanCancel">取消</button></div>
+    </form>
+
+    <p class="muted" id="count"></p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>編號</th><th>種類</th><th>狀態</th><th>借用人</th><th>借出日</th><th>應還日</th><th>備註</th><th></th></tr></thead>
+      <tbody id="eqRows"></tbody>
+    </table></div>
+
+    <h3>借還紀錄</h3>
+    <div class="bar">
+      <select id="histMember"><option value="">全部隊員</option></select>
+      <button type="button" class="ghost" id="btnExport">匯出 CSV</button>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>裝備</th><th>借用人</th><th>借出日</th><th>應還日</th><th>歸還日</th><th>備註</th><th>經手人</th></tr></thead>
+      <tbody id="loanRows"></tbody>
+    </table></div>
+  </section>
+</div>
+
+<script type="module">
+import { db } from "./auth.js";
+import { $, el, td, btn, requireAdmin, loadRoster, today, downloadCSV, errMsg } from "./admin-common.js";
+import { collection, doc, getDocs, addDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+let me, roster = [], equipment = [], loans = [], loanEq = null;
+const openLoanOf = id => loans.find(l => l.equipmentId === id && !l.returnDate);
+const isOverdue = l => l && !l.returnDate && l.dueDate && l.dueDate < today();
+const eqLabel = e => `${e.kind} ${e.code}`;
+
+requireAdmin(async who => {
+  me = who;
+  roster = await loadRoster();
+  const sel = $("loanForm").elements.memberId, hist = $("histMember");
+  roster.forEach(m => {
+    const label = m.cohort ? `${m.name}（${m.cohort}）` : m.name;
+    sel.append(el("option", { value: m.id }, label));
+    hist.append(el("option", { value: m.id }, label));
+  });
+  await loadAll();
+});
+
+async function loadAll() {
+  const [e, l] = await Promise.all([getDocs(collection(db, "equipment")), getDocs(collection(db, "loans"))]);
+  equipment = e.docs.map(d => ({ id: d.id, ...d.data() }));
+  equipment.sort((a, b) => a.kind.localeCompare(b.kind, "zh-Hant") || a.code.localeCompare(b.code, "zh-Hant", { numeric: true }));
+  loans = l.docs.map(d => ({ id: d.id, ...d.data() }));
+  loans.sort((a, b) => (b.outDate || "").localeCompare(a.outDate || ""));
+  const kinds = [...new Set(equipment.map(x => x.kind))];
+  const kf = $("kindFilter"), cur = kf.value;
+  kf.replaceChildren(el("option", { value: "" }, "全部種類"), ...kinds.map(k => el("option", {}, k)));
+  kf.value = kinds.includes(cur) ? cur : "";
+  renderEquipment(); renderLoans();
+}
+
+function renderEquipment() {
+  const q = $("q").value.trim().toLowerCase(), kind = $("kindFilter").value, st = $("statusFilter").value;
+  const body = $("eqRows"); body.replaceChildren();
+  let shown = 0;
+  for (const e of equipment) {
+    const loan = openLoanOf(e.id), over = isOverdue(loan);
+    const status = !loan ? "in" : over ? "overdue" : "out";
+    if (kind && e.kind !== kind) continue;
+    if (st && !(st === status || (st === "out" && status === "overdue"))) continue;
+    if (q && ![e.code, e.kind, e.note, loan?.memberName].some(v => (v || "").toLowerCase().includes(q))) continue;
+    shown++;
+    const pill = status === "in" ? el("span", { class: "pill ok" }, "在庫") : over ? el("span", { class: "pill bad" }, "逾期未還") : el("span", { class: "pill info" }, "借出中");
+    const acts = el("td", { style: "white-space:nowrap" });
+    if (loan) acts.append(btn("歸還", "", () => returnLoan(loan)));
+    else acts.append(btn("借出", "", () => openLoan(e)), " ", btn("刪除", "danger", () => removeEq(e)));
+    body.append(el("tr", { class: over ? "overdue" : "" },
+      td(e.code), td(e.kind), td(pill), td(loan?.memberName || ""), td(loan?.outDate || ""), td(loan?.dueDate || ""),
+      td(loan?.note || e.note || ""), acts));
+  }
+  const outN = equipment.filter(e => openLoanOf(e.id)).length;
+  $("count").textContent = `共 ${equipment.length} 件，借出中 ${outN} 件` + (shown !== equipment.length ? `，目前顯示 ${shown} 件` : "");
+  const overdue = loans.filter(isOverdue);
+  const box = $("overdueBox");
+  box.hidden = !overdue.length;
+  box.textContent = overdue.length ? `⚠ 有 ${overdue.length} 件裝備逾期未還：` + overdue.map(l => `${l.equipmentLabel}（${l.memberName}，應還 ${l.dueDate}）`).join("、") : "";
+}
+["q", "kindFilter", "statusFilter"].forEach(id => $(id).addEventListener(id === "q" ? "input" : "change", renderEquipment));
+
+function loanRowsData() {
+  const m = $("histMember").value;
+  return loans.filter(l => !m || l.memberId === m);
+}
+function renderLoans() {
+  const body = $("loanRows"); body.replaceChildren();
+  const list = loanRowsData();
+  if (!list.length) body.append(el("tr", {}, el("td", { colspan: "7", class: "muted" }, "還沒有借還紀錄。")));
+  for (const l of list.slice(0, 300)) {
+    body.append(el("tr", { class: isOverdue(l) ? "overdue" : "" },
+      td(l.equipmentLabel), td(l.memberName), td(l.outDate), td(l.dueDate || ""),
+      td(l.returnDate || el("span", { class: "pill warn" }, "未還")), td(l.note || ""), td(l.updatedBy || "")));
+  }
+}
+$("histMember").addEventListener("change", renderLoans);
+$("btnExport").onclick = () => downloadCSV("鳳陽儀隊裝備借還紀錄.csv",
+  ["裝備", "借用人", "借出日", "應還日", "歸還日", "備註", "經手人"],
+  loanRowsData().map(l => [l.equipmentLabel, l.memberName, l.outDate, l.dueDate || "", l.returnDate || "未還", l.note || "", l.updatedBy || ""]));
+
+// ---- 新增裝備（可批次） ----
+$("btnAddEq").onclick = () => { const f = $("eqForm"); f.reset(); f.hidden = false; f.elements.kind.focus(); };
+$("btnEqCancel").onclick = () => { $("eqForm").hidden = true; };
+$("eqForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const f = ev.target, kind = f.elements.kind.value.trim(), note = f.elements.note.value.trim();
+  const codes = [...new Set(f.elements.codes.value.split(/[,，、\n]+/).map(s => s.trim()).filter(Boolean))];
+  const dup = codes.filter(c => equipment.some(e => e.kind === kind && e.code === c));
+  if (dup.length) { alert(`這些編號已經存在：${dup.join("、")}`); return; }
+  if (!kind || !codes.length) return;
+  try {
+    const batch = writeBatch(db);
+    codes.slice(0, 400).forEach(code => batch.set(doc(collection(db, "equipment")), { kind, code, note, updatedAt: serverTimestamp(), updatedBy: me.email }));
+    await batch.commit();
+    f.hidden = true; await loadAll();
+  } catch (e) { alert("新增失敗：" + errMsg(e)); }
+});
+async function removeEq(e) {
+  if (loans.some(l => l.equipmentId === e.id)) { if (!confirm(`「${eqLabel(e)}」有借還紀錄。刪除裝備後，紀錄仍會保留。確定刪除？`)) return; }
+  else if (!confirm(`刪除「${eqLabel(e)}」？`)) return;
+  try { await deleteDoc(doc(db, "equipment", e.id)); await loadAll(); } catch (err) { alert("刪除失敗：" + errMsg(err)); }
+}
+
+// ---- 借出／歸還 ----
+function openLoan(e) {
+  loanEq = e;
+  const f = $("loanForm"); f.reset(); f.hidden = false;
+  f.elements.eqLabel.value = eqLabel(e);
+  f.elements.outDate.value = today();
+  f.scrollIntoView({ behavior: "smooth" });
+}
+$("btnLoanCancel").onclick = () => { $("loanForm").hidden = true; loanEq = null; };
+$("loanForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const f = ev.target, m = roster.find(x => x.id === f.elements.memberId.value);
+  if (!m || !loanEq) return;
+  if (openLoanOf(loanEq.id)) { alert("這件裝備已經借出了。"); return; }
+  const data = {
+    equipmentId: loanEq.id, equipmentLabel: eqLabel(loanEq), memberId: m.id, memberName: m.name,
+    outDate: f.elements.outDate.value, dueDate: f.elements.dueDate.value, returnDate: "",
+    note: f.elements.note.value.trim(), updatedAt: serverTimestamp(), updatedBy: me.email
+  };
+  if (data.dueDate && data.dueDate < data.outDate) { alert("應還日不能早於借出日。"); return; }
+  try { await addDoc(collection(db, "loans"), data); f.hidden = true; loanEq = null; await loadAll(); }
+  catch (e) { alert("借出失敗：" + errMsg(e)); }
+});
+async function returnLoan(l) {
+  if (!confirm(`確認「${l.equipmentLabel}」已由 ${l.memberName} 歸還？`)) return;
+  try { await updateDoc(doc(db, "loans", l.id), { returnDate: today(), updatedAt: serverTimestamp(), updatedBy: me.email }); await loadAll(); }
+  catch (e) { alert("歸還失敗：" + errMsg(e)); }
+}
+</script>
+
+<div class="bottom">
+新北市立丹鳳高中(New Taipei Municipal DanFeng High School)校網:<a href="https://www.dfsh.ntpc.edu.tw">https://www.dfsh.ntpc.edu.tw</a><br>
+學校地址:新北市新莊區龍安路72號 No.72, Long-an Rd., Sinjhuang Dist., New Taipei City 242, Taiwan (R.O.C.)<br>
+建議最佳瀏覽環境：Chrome 62 以上版本、Firefox 56 以上版本、Microsoft Edge<br>
+<a href="https://www.instagram.com/dfhg_12th/" target="_blank">
+  <img src="igicon.png" alt="Instagram" width="50" height="50">
+</a>
+<a href="https://www.facebook.com/DanFengHonorGuard/?locale=zh_TW" target="_blank">
+  <img src="fbicon.png" alt="Facebook" width="50" height="50">
+</a>
+<a href="https://www.youtube.com/channel/UCVEa0QfSH1rotoecm9xxG8w" target="_blank">
+  <img src="yticon.png" alt="YouTube" width="50" height="50">
+</a>
+<a href="https://mail.google.com/mail/u/0/?view=cm&fs=1&to=dfhg10th@gmail.com&su" target="_blank">
+  <img src="mailicon.png" alt="Mail" width="50" height="50">
+</a>
+	 </div>
+
+</body>
+
+</html>

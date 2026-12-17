@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-tw">
+<head>
+  <meta charset="utf-8">
+  <title>index.html</title>
+  <link href="Common.css" rel="stylesheet" type="text/css">
+  <style type="text/css">
+/* 隱藏 WOWSlider title和button */
+.ws-title,
+.ws_prev,
+.ws_playpause,
+.ws_next {
+  display: none !important;
+}
+/*中央區域(背景)參數*/  
+.center {
+	  width: 98%;
+	  margin: 1%;
+	  background-color: #FF9900;
+	  padding: 10px 0;
+	  display: flex;
+	  justify-content: space-around;
+	  flex-wrap: wrap;
+	  text-align: center;
+  }
+/*中央區域(陰影、文字)顯現*/
+.img-box-overlay {
+  position: relative;
+
+}
+/*中央區域(陰影)參數*/
+.overlay-text {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  width: 100%;
+  color: white;
+  text-align: center;
+  background-color: rgba(0, 0, 0, 0.5); 
+  padding: 5px 0;
+  font-size: 16px;
+}  
+/*中央區域(圖片)參數與透明化*/
+  .center-img {
+	  border-width: 0px;
+	  margin: 10px;
+	  width: 250px;
+	  height: 166px;
+	  opacity:0.5;
+	  }
+/*當滑鼠觸及中央區域圖片時，圖片顯現*/
+.center-img:hover{
+				opacity:1;
+				}			
+/* 公佈欄區域(背景)參數 */
+.bulletin-table {
+  width: 99%;
+  margin: 0 auto;
+  border-collapse: collapse;
+}
+
+/* 公佈欄區域(標題欄)參數 */
+.bulletin-title {
+  height: 91px;
+}
+/* 公佈欄區域(標題欄)參數 */
+.bulletin-title h2 {
+  box-sizing: border-box;
+  line-height: 2.5rem;
+  margin-top: 5px;
+  margin-bottom: 10px;
+  font-size: 1.5rem;
+  background: url('https://www.dfsh.ntpc.edu.tw/nss/img/title.png');
+  position: relative;
+  height: 45px;
+  padding-top: 10px;
+  text-align: center;
+  font-family: "Microsoft JhengHei", "微軟正黑體", roboto, sans-serif;
+  font-weight: bold;
+}
+
+/* 公佈欄區域(表頭)參數 */
+.bulletin-header td {
+  background-color: #F26C0D;
+  color: white;
+  font-family: roboto, "Open Sans", Arial, Helvetica, "微軟正黑體", "Microsoft JhengHei", "新細明體", Verdana, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  height: 40px;
+  white-space: nowrap;
+}
+
+/* 公佈欄區域(內文與日期文字)參數 */
+.bulletin-content td {
+  padding: 6px 10px;
+  font-family: "Microsoft JhengHei", sans-serif;
+  text-align: left;
+  vertical-align: top;
+}
+.bulletin-content td:last-child {
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 公佈欄區域(內文與日期背景)隔行變色 */
+.bulletin-content:nth-child(even) {
+  background-color: #EEEEEE;
+}
+ </style>
+
+	<!-- Start WOWSlider.com HEAD section --> <!-- add to the <head> of your page -->
+	<link rel="stylesheet" type="text/css" href="engine0/style.css" />
+	<link href="1132_final.css" rel="stylesheet" type="text/css">
+	<script type="text/javascript" src="engine0/jquery.js"></script>
+	<!-- End WOWSlider.com HEAD section --><script type="module" src="auth.js"></script>
+</head>
+
+<body>
+  <div class="top">
+  	  <a href="index.html" class="top">回首頁</a></div>
+  <div class="toplogo">
+	  <img alt="" height="105" src="dfhglogo.png" width="300"></div>
+<nav>
+  <ul class="menu">
+     <li class="dropdown">
+   	<a href="#">儀隊簡介</a>
+    <ul class="submenu">
+        <li><a href="HGHistory.html">儀隊歷史</a></li>
+        <li><a href="DFHGHistory.html">鳳陽儀隊沿革</a></li>
+        <li><a href="Officers.html">幹部介紹</a></li>
+      </ul>
+     </li>
+      <li class="dropdown">
+      <a href="#">槍法</a>
+      <ul class="submenu">
+        <li><a href="BRD.html">基本槍法</a></li>
+        <li><a href="ARD.html">特技槍法</a></li>
+      </ul>
+     </li>
+       <li class="dropdown">
+      <a href="#">刀法</a>
+      <ul class="submenu">
+        <li><a href="BSD.html">基本刀法</a></li>
+        <li><a href="ASD.html">特技刀法</a></li>
+      </ul>
+    </li>
+
+    <li><a href="Download.html">資料下載</a></li>
+    <li><a href="ContactUs.html">聯絡我們</a></li>
+     </ul>
+  </nav>
+
+ 	<!-- Start WOWSlider.com BODY section --> <!-- add to the <body> of your page -->
+	<div id="wowslider-container0">
+	<div class="ws_images"><ul>
+		<li><a href="http://wowslider.net"><img src="data0/images/dfst_1920x1080.png" alt="slider jquery" title="DFST_1920x1080" id="wows0_2"/></a></li>
+		<li><img src="data0/images/df35_1920x1080.png" alt="DF35_1920x1080" title="DF35_1920x1080" id="wows0_0"/></li>
+		<li><img src="data0/images/dfhgline.png" alt="DFHGline" title="DFHGline" id="wows0_1"/></li>
+		<li><img src="data0/images/df_parade_1920x1080.jpg" alt="DF_Parade_1920x1080" title="DF_Parade_1920x1080" id="wows0_3"/></li>
+			</ul></div>
+	<div class="ws_bullets"><div>
+		<a href="#" title="DF35_1920x1080"><span><img src="data0/tooltips/df35_1920x1080.png" alt="DF35_1920x1080"/>1</span></a>
+		<a href="#" title="DFHGline"><span><img src="data0/tooltips/dfhgline.png" alt="DFHGline"/>2</span></a>
+		<a href="#" title="DFST_1920x1080"><span><img src="data0/tooltips/dfst_1920x1080.png" alt="DFST_1920x1080"/>3</span></a>
+		<a href="#" title="DF_Parade_1920x1080"><span><img src="data0/tooltips/df_parade_1920x1080.jpg" alt="DF_Parade_1920x1080"/>4</span></a>
+	</div></div><div class="ws_script" style="position:absolute;left:-99%"><a href="http://wowslider.net">html5 slider</a> by WOWSlider.com v9.0</div>
+	<div class="ws_shadow"></div>
+	</div>	
+	<script type="text/javascript" src="engine0/wowslider.js"></script>
+	<script type="text/javascript" src="engine0/script.js"></script>
+	<!-- End WOWSlider.com BODY section -->
+
+<div class="center">
+  <div class="img-box-overlay">
+      <a href="SocialMedia.html">
+    <img src="EG.png" alt="EG" class="center-img"></a>
+    <div class="overlay-text">媒體報導</div>
+  </div>
+  <div class="img-box-overlay">
+      <a href="EventMoments.html">
+    <img src="PT.png" alt="PT" class="center-img"></a>
+    <div class="overlay-text">生活剪影</div>
+  </div>
+  <div class="img-box-overlay">
+      <a href="VideoArchives.html">
+    <img src="ND8.png" alt="ND8" class="center-img"></a>
+    <div class="overlay-text">歷年影音</div>
+  </div>
+</div>
+  		  	
+<table class="bulletin-table">
+  <tr class="bulletin-title">
+    <td colspan="2">
+      <h2>公佈欄</h2>
+    </td>
+  </tr>
+  <tr class="bulletin-header">
+    <td>內文</td>
+    <td>日期</td>
+  </tr>
+
+  <tr class="bulletin-content">
+    <td>114學年度鳳陽儀隊幹部面試訂於民國114年5月，請有意願成為幹部者，填寫幹部單。</td>
+    <td>2025/04/05</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>鳳陽儀隊參加第八屆全國高級中等學校儀隊競賽北區初賽，榮獲第七名的佳績。</td>
+    <td>2025/03/22</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>丹鳳高中35周年校慶典禮，請參演人員務必確認隨身裝備，槍管預備備槍。</td>
+    <td>2024/12/21</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>鳳陽儀隊參加第七屆全國高級中等學校儀隊競賽北區初賽，榮獲第十一名的佳績。</td>
+    <td>2024/04/13</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>應太平洋崇光百貨SOGO天母店邀請參加 2024/01/18【十校聯合樂儀旗隊 震撼登場表演】，請有意願參與人員向隊長報名。</td>
+    <td>2023/12/10</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>臺北市112年度樂儀旗舞觀摩表演，請參演人員務必確認隨身裝備，槍管預備備槍。</td>
+    <td>2023/04/15</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>111學年度幹部人事已公布於IG，請所有人員詳閱。</td>
+    <td>2021/06/15</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>111學年度鳳陽儀隊幹部面試訂於民國111年5月，請有意願成為幹部者，填寫幹部單。</td>
+    <td>2021/04/10</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>鳳陽儀隊參加第五屆全國高級中等學校儀隊競賽北區初賽，榮獲第七名的佳績。</td>
+    <td>2021/04/17</td>
+  </tr>
+  <tr class="bulletin-content">
+    <td>鳳陽儀隊參加2020台南市議長盃全國學生儀隊競賽，榮獲精神總錦標。</td>
+    <td>2020/12/26</td>
+  </tr>
+</table>
+
+  <div class="bottom">
+新北市立丹鳳高中(New Taipei Municipal DanFeng High School)校網:<a href="https://www.dfsh.ntpc.edu.tw">https://www.dfsh.ntpc.edu.tw</a><br>
+學校地址:新北市新莊區龍安路72號 No.72, Long-an Rd., Sinjhuang Dist., New Taipei City 242, Taiwan (R.O.C.)<br>
+建議最佳瀏覽環境：Chrome 62 以上版本、Firefox 56 以上版本、Microsoft Edge<br>
+<a href="https://www.instagram.com/dfhg_12th/" target="_blank">
+  <img src="igicon.png" alt="Instagram" width="50" height="50">
+</a>
+<a href="https://www.facebook.com/DanFengHonorGuard/?locale=zh_TW" target="_blank">
+  <img src="fbicon.png" alt="Facebook" width="50" height="50">
+</a>
+<a href="https://www.youtube.com/channel/UCVEa0QfSH1rotoecm9xxG8w" target="_blank">
+  <img src="yticon.png" alt="YouTube" width="50" height="50">
+</a>
+<a href="https://mail.google.com/mail/u/0/?view=cm&fs=1&to=dfhg10th@gmail.com&su" target="_blank">
+  <img src="mailicon.png" alt="Mail" width="50" height="50">
+</a>
+	 </div>
+	 
+  <div class="index-corner-topright">
+ 	 <a href="proposal.html" class="paper-link">
+		<div class="pro_paper">
+			<div class="pro_content">
+				陳紀宇<br>期末網站<br>企劃書
+			</div>
+  		</div>
+	</a>
+</div>	
+
+</body>
+</html>

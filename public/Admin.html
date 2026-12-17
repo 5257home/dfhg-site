@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>內部資料</title>
+<link href="Common.css" rel="stylesheet" type="text/css">
+<script type="module" src="auth.js"></script>
+</head>
+<body>
+<div class="top">
+  	  <a href="index.html" class="top">回首頁</a></div>
+  <div class="toplogo">
+	  <img alt="" height="105" src="dfhglogo.png" width="300"></div>
+
+<nav>
+  <ul class="menu">
+     <li class="dropdown">
+   	<a href="#">儀隊簡介</a>
+    <ul class="submenu">
+        <li><a href="HGHistory.html">儀隊歷史</a></li>
+        <li><a href="DFHGHistory.html">鳳陽儀隊沿革</a></li>
+        <li><a href="Officers.html">幹部介紹</a></li>
+      </ul>
+     </li>
+      <li class="dropdown">
+      <a href="#">槍法</a>
+      <ul class="submenu">
+        <li><a href="BRD.html">基本槍法</a></li>
+        <li><a href="ARD.html">特技槍法</a></li>
+      </ul>
+     </li>
+       <li class="dropdown">
+      <a href="#">刀法</a>
+      <ul class="submenu">
+        <li><a href="BSD.html">基本刀法</a></li>
+        <li><a href="ASD.html">特技刀法</a></li>
+      </ul>
+    </li>
+
+    <li><a href="Download.html">資料下載</a></li>
+    <li><a href="ContactUs.html">聯絡我們</a></li>
+     </ul>
+  </nav>
+<h2 class="auto-style1">內部資料・隊員名冊</h2>
+<link href="admin.css" rel="stylesheet">
+<div class="adm"><nav class="tabs"><a href="Admin.html" class="on">隊員名冊</a><a href="Attendance.html">出席點名</a><a href="Equipment.html">裝備借還</a></nav></div>
+
+<div class="adm">
+  <div id="state" class="msg">載入中…</div>
+
+  <section id="panel" hidden>
+    <div class="bar">
+      <input type="search" id="q" placeholder="搜尋姓名、屆別、職務…">
+      <button type="button" id="btnNew">＋ 新增隊員</button>
+      <button type="button" class="ghost" id="btnExport">匯出 CSV</button>
+      <label class="ghost" style="cursor:pointer;color:#F26C0D;border:1px solid #F26C0D;border-radius:4px;padding:5px 12px">匯入 CSV<input type="file" id="fileImport" accept=".csv,text/csv" hidden></label>
+    </div>
+
+    <form id="form" class="grid" hidden>
+      <label>姓名 *<input name="name" required maxlength="50"></label>
+      <label>屆別<input name="cohort" maxlength="20" placeholder="例：第12屆"></label>
+      <label>班級座號<input name="classSeat" maxlength="20"></label>
+      <label>職務<input name="role" maxlength="50"></label>
+      <label>電話<input name="phone" maxlength="30"></label>
+      <label>緊急聯絡人<input name="emergency" maxlength="100" placeholder="姓名／關係／電話"></label>
+      <label class="full">備註<textarea name="note" rows="2" maxlength="1000"></textarea></label>
+      <div class="full bar" style="margin:0">
+        <button type="submit" id="btnSave">儲存</button>
+        <button type="button" class="ghost" id="btnCancel">取消</button>
+      </div>
+    </form>
+
+    <p class="muted" id="count"></p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>姓名</th><th>屆別</th><th>班級座號</th><th>職務</th><th>電話</th><th>緊急聯絡人</th><th>備註</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <section id="ownerPanel" hidden>
+      <h3>管理者名單</h3>
+      <p class="muted">只有名單上的 Google 帳號能看到這一頁的資料。新增時請輸入對方登入用的 Gmail。</p>
+      <div class="bar">
+        <input type="email" id="newAdmin" placeholder="someone@gmail.com" style="flex:1;min-width:220px">
+        <button type="button" id="btnAddAdmin">加入管理者</button>
+      </div>
+      <table><thead><tr><th>帳號</th><th>身分</th><th></th></tr></thead><tbody id="admins"></tbody></table>
+    </section>
+  </section>
+</div>
+
+<script type="module">
+import { onUser, login, db, configured } from "./auth.js";
+import {
+  collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
+  serverTimestamp, writeBatch
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const FIELDS = [["name","姓名"],["cohort","屆別"],["classSeat","班級座號"],["role","職務"],["phone","電話"],["emergency","緊急聯絡人"],["note","備註"]];
+const $ = id => document.getElementById(id);
+const stateBox = $("state"), panel = $("panel");
+let me = null, members = [], editingId = null;
+
+function setState(text, withLogin) {
+  stateBox.hidden = false; panel.hidden = true;
+  stateBox.replaceChildren(document.createTextNode(text));
+  if (withLogin) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = "用 Google 登入"; b.style.marginLeft = "12px"; b.onclick = login;
+    stateBox.appendChild(b);
+  }
+}
+function td(text) { const c = document.createElement("td"); c.textContent = text ?? ""; return c; }
+function btn(text, cls, fn) { const b = document.createElement("button"); b.type = "button"; b.textContent = text; if (cls) b.className = cls; b.onclick = fn; return b; }
+
+if (!configured) setState("網站尚未完成 Firebase 設定（firebase-config.js），內部資料暫時無法使用。");
+else onUser(async user => {
+  if (!user) { setState("這一頁只開放給指定的管理者。請先登入。", true); return; }
+  setState("確認權限中…");
+  const email = (user.email || "").toLowerCase();
+  try {
+    const ref = doc(db, "admins", email);
+    let snap = await getDoc(ref);
+    if (!snap.exists()) {
+      // 網站擁有者第一次登入：自動登記（其他帳號會被安全規則拒絕）
+      try { await setDoc(ref, { owner: true, addedBy: email, addedAt: serverTimestamp() }); snap = await getDoc(ref); }
+      catch { setState(`你的帳號（${email}）沒有查閱權限。需要權限請聯絡儀隊管理者。`); return; }
+    }
+    me = { email, owner: snap.data().owner === true };
+  } catch (e) {
+    setState("無法確認權限：" + (e.code || e.message)); return;
+  }
+  stateBox.hidden = true; panel.hidden = false;
+  $("ownerPanel").hidden = !me.owner;
+  await loadMembers();
+  if (me.owner) await loadAdmins();
+});
+
+async function loadMembers() {
+  const snap = await getDocs(collection(db, "roster"));
+  members = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  members.sort((a, b) => (b.cohort || "").localeCompare(a.cohort || "", "zh-Hant", { numeric: true }) || (a.name || "").localeCompare(b.name || "", "zh-Hant"));
+  render();
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const list = q ? members.filter(m => FIELDS.some(([k]) => (m[k] || "").toLowerCase().includes(q))) : members;
+  const body = $("rows"); body.replaceChildren();
+  for (const m of list) {
+    const tr = document.createElement("tr");
+    FIELDS.forEach(([k]) => tr.appendChild(td(m[k])));
+    const act = document.createElement("td"); act.style.whiteSpace = "nowrap";
+    act.append(btn("編輯", "ghost", () => openForm(m)), " ", btn("刪除", "danger", () => removeMember(m)));
+    tr.appendChild(act); body.appendChild(tr);
+  }
+  $("count").textContent = `共 ${members.length} 人` + (q ? `，符合搜尋 ${list.length} 人` : "");
+}
+$("q").addEventListener("input", render);
+
+function openForm(m) {
+  editingId = m ? m.id : null;
+  const f = $("form"); f.reset(); f.hidden = false;
+  if (m) FIELDS.forEach(([k]) => f.elements[k].value = m[k] || "");
+  f.elements.name.focus();
+}
+$("btnNew").onclick = () => openForm(null);
+$("btnCancel").onclick = () => { $("form").hidden = true; editingId = null; };
+
+function clean(obj) {
+  const out = {};
+  FIELDS.forEach(([k]) => out[k] = String(obj[k] ?? "").trim());
+  return out;
+}
+
+$("form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const f = ev.target, data = clean(Object.fromEntries(new FormData(f)));
+  if (!data.name) return;
+  $("btnSave").disabled = true;
+  try {
+    data.updatedAt = serverTimestamp(); data.updatedBy = me.email;
+    if (editingId) await updateDoc(doc(db, "roster", editingId), data);
+    else await addDoc(collection(db, "roster"), data);
+    f.hidden = true; editingId = null;
+    await loadMembers();
+  } catch (e) { alert("儲存失敗：" + (e.code || e.message)); }
+  finally { $("btnSave").disabled = false; }
+});
+
+async function removeMember(m) {
+  if (!confirm(`確定刪除「${m.name}」的資料？刪除後無法復原。`)) return;
+  try { await deleteDoc(doc(db, "roster", m.id)); await loadMembers(); }
+  catch (e) { alert("刪除失敗：" + (e.code || e.message)); }
+}
+
+// ---- CSV 匯出／匯入（Excel 可直接開啟） ----
+function csvCell(v) { v = String(v ?? ""); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
+$("btnExport").onclick = () => {
+  const lines = [FIELDS.map(f => f[1]).join(",")].concat(members.map(m => FIELDS.map(([k]) => csvCell(m[k])).join(",")));
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "鳳陽儀隊名冊.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  text = text.replace(/^﻿/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+$("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files[0]; ev.target.value = "";
+  if (!file) return;
+  const rows = parseCSV(await file.text());
+  if (rows.length < 2) { alert("檔案裡沒有資料。"); return; }
+  const header = rows[0].map(h => h.trim());
+  const idx = FIELDS.map(([, label]) => header.indexOf(label));
+  if (idx[0] < 0) { alert("找不到「姓名」欄。第一列請用：" + FIELDS.map(f => f[1]).join("、")); return; }
+  const items = rows.slice(1).map(r => clean(Object.fromEntries(FIELDS.map(([k], i) => [k, idx[i] >= 0 ? (r[idx[i]] || "").replace(/^'/, "") : ""])))).filter(x => x.name);
+  if (!confirm(`要新增 ${items.length} 位隊員嗎？（不會刪除或覆蓋現有資料）`)) return;
+  try {
+    for (let i = 0; i < items.length; i += 400) {
+      const batch = writeBatch(db);
+      items.slice(i, i + 400).forEach(it => batch.set(doc(collection(db, "roster")), { ...it, updatedAt: serverTimestamp(), updatedBy: me.email }));
+      await batch.commit();
+    }
+    await loadMembers();
+  } catch (e) { alert("匯入失敗：" + (e.code || e.message)); }
+});
+
+// ---- 管理者名單（只有擁有者看得到） ----
+async function loadAdmins() {
+  const snap = await getDocs(collection(db, "admins"));
+  const body = $("admins"); body.replaceChildren();
+  snap.docs.forEach(d => {
+    const tr = document.createElement("tr");
+    const owner = d.data().owner === true;
+    tr.append(td(d.id), td(owner ? "擁有者" : "管理者"));
+    const act = document.createElement("td");
+    if (!owner && d.id !== me.email) act.appendChild(btn("移除", "danger", async () => {
+      if (!confirm(`移除 ${d.id} 的管理權限？`)) return;
+      try { await deleteDoc(doc(db, "admins", d.id)); await loadAdmins(); } catch (e) { alert("移除失敗：" + (e.code || e.message)); }
+    }));
+    tr.appendChild(act); body.appendChild(tr);
+  });
+}
+$("btnAddAdmin").onclick = async () => {
+  const email = $("newAdmin").value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { alert("請輸入正確的 email。"); return; }
+  try {
+    await setDoc(doc(db, "admins", email), { owner: false, addedBy: me.email, addedAt: serverTimestamp() });
+    $("newAdmin").value = ""; await loadAdmins();
+  } catch (e) { alert("新增失敗：" + (e.code || e.message)); }
+};
+</script>
+
+<div class="bottom">
+新北市立丹鳳高中(New Taipei Municipal DanFeng High School)校網:<a href="https://www.dfsh.ntpc.edu.tw">https://www.dfsh.ntpc.edu.tw</a><br>
+學校地址:新北市新莊區龍安路72號 No.72, Long-an Rd., Sinjhuang Dist., New Taipei City 242, Taiwan (R.O.C.)<br>
+建議最佳瀏覽環境：Chrome 62 以上版本、Firefox 56 以上版本、Microsoft Edge<br>
+<a href="https://www.instagram.com/dfhg_12th/" target="_blank">
+  <img src="igicon.png" alt="Instagram" width="50" height="50">
+</a>
+<a href="https://www.facebook.com/DanFengHonorGuard/?locale=zh_TW" target="_blank">
+  <img src="fbicon.png" alt="Facebook" width="50" height="50">
+</a>
+<a href="https://www.youtube.com/channel/UCVEa0QfSH1rotoecm9xxG8w" target="_blank">
+  <img src="yticon.png" alt="YouTube" width="50" height="50">
+</a>
+<a href="https://mail.google.com/mail/u/0/?view=cm&fs=1&to=dfhg10th@gmail.com&su" target="_blank">
+  <img src="mailicon.png" alt="Mail" width="50" height="50">
+</a>
+	 </div>
+
+</body>
+
+</html>
