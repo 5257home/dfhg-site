@@ -147,8 +147,25 @@ function renderInstall() {
   }
 }
 
+// ---- 手機版選單（漢堡選單） ----
+function setupMobileMenu() {
+  const nav = document.querySelector("nav"), menu = nav && nav.querySelector("ul.menu");
+  if (!menu || nav.querySelector(".menu-toggle")) return;
+  const t = el("button", { type: "button", class: "menu-toggle", "aria-expanded": "false" });
+  t.append(el("span", { class: "bars" }, "☰"), el("span", {}, "選單"));
+  t.onclick = () => { const open = nav.classList.toggle("open"); t.setAttribute("aria-expanded", String(open)); };
+  nav.insertBefore(t, menu);
+  const mobile = matchMedia("(max-width: 768px)");
+  menu.querySelectorAll(".dropdown > a").forEach(a => a.addEventListener("click", e => {
+    if (!mobile.matches) return;
+    e.preventDefault();
+    a.parentElement.classList.toggle("open");
+  }));
+}
+
 function start() {
   addMenuItem();
+  setupMobileMenu();
   renderHeader(null);
   renderInstall();
   if (!configured) return;

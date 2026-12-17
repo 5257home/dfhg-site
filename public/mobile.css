@@ -1,0 +1,72 @@
+/* 手機版樣式：螢幕寬度 768px 以下才套用，電腦版外觀不變 */
+.menu-toggle{display:none}
+
+@media (max-width: 768px) {
+  html, body { overflow-x: hidden; }
+  body { -webkit-text-size-adjust: 100%; }
+  img:not(#wowslider-container0 img), video, iframe, embed, object { max-width: 100% !important; height: auto; }
+  iframe, video { aspect-ratio: 16 / 9; height: auto !important; }
+  table { max-width: 100%; }
+  *:not(#wowslider-container0 *) { box-sizing: border-box; }
+
+  /* 頂部列：回首頁、安裝、登入 */
+  .top { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px;
+         height: auto !important; min-height: 44px; line-height: 1.4 !important; padding: 4px 8px !important;
+         font-size: 15px !important; font-family: "Microsoft JhengHei", sans-serif !important; }
+  .top a.top { display: inline; width: auto; min-height: 0; padding: 0 !important; background: none; margin-right: auto; }
+  .auth-box, .install-btn { margin-left: 0 !important; margin-right: 0 !important; }
+  .auth-name { max-width: 6em !important; }
+
+  /* Logo */
+  .toplogo { height: auto !important; text-indent: 0 !important; text-align: center !important; padding: 6px 0 !important; }
+  .toplogo img { width: 72% !important; max-width: 300px; height: auto !important; }
+
+  /* 漢堡選單 */
+  nav:not(.tabs) { position: relative; background: #FF9900; }
+  .menu-toggle { display: flex; align-items: center; gap: 8px; width: 100%; background: #FF9900; color: #fff; border: 0;
+                 font: bold 17px "Microsoft JhengHei", sans-serif; padding: 11px 16px; cursor: pointer; text-align: left; }
+  .menu-toggle .bars { font-size: 22px; line-height: 1; }
+  .menu { display: none !important; flex-direction: column; align-items: stretch !important; height: auto !important;
+          padding-left: 0 !important; gap: 0 !important; }
+  nav.open .menu { display: flex !important; }
+  .menu li { border-top: 1px solid rgba(255,255,255,.35); }
+  .menu li a { padding: 13px 20px !important; font-family: "Microsoft JhengHei", sans-serif; font-size: 16px; }
+  .menu li:hover { background: none; }
+  .dropdown > a::after { content: " ▾"; }
+  .dropdown.open > a::after { content: " ▴"; }
+  .dropdown:hover .submenu { display: none; }
+  .submenu { position: static !important; min-width: 0 !important; background: #FFB347 !important; }
+  .dropdown.open .submenu { display: block !important; }
+  .submenu li a { padding-left: 40px !important; }
+
+  /* 標題 */
+  .auto-style1, .top-title h2 { font-size: 1.25rem !important; height: auto !important; line-height: 1.6 !important;
+                                padding: 8px 10px !important; background-size: cover; }
+  .top-title { height: auto !important; }
+
+  /* 常見固定寬度的內容區塊改為滿版 */
+  .center, .download-content, .bulletin-content, .officer, .officer-info, .rd,
+  [class^="auto-style"]:not(#wowslider-container0 *), div[style*="width"]:not(#wowslider-container0 *), table[style*="width"], p[style*="width"] {
+    width: auto !important; max-width: 100% !important; }
+  .download-content, .bulletin-content { margin-left: 10px !important; margin-right: 10px !important; }
+  .圖片靠左, .圖片靠右 { float: none !important; display: block; margin: 10px auto !important; }
+  .img-box-overlay { width: 92% !important; max-width: 420px; margin: 10px auto !important; }
+
+  /* 首頁輪播 */
+  #wowslider-container0 { width: 100% !important; max-width: 100% !important; overflow: hidden; }
+
+  /* 幹部介紹：照片在上、文字在下 */
+  .officer { flex-direction: column !important; align-items: center !important; text-align: center; padding: 16px !important; margin: 12px !important; }
+  .officer img { width: 70% !important; max-width: 220px; }
+  .officer-info { padding: 10px 0 0 !important; margin: 0 !important; word-break: break-all; }
+
+  /* 頁尾 */
+  .bottom { padding: 14px 12px !important; font-size: 14px; }
+  .bottom img { width: 40px; height: 40px; }
+
+  /* 內部資料頁 */
+  .adm { width: 100% !important; padding: 0 10px; }
+  .adm .bar > * { flex: 1 1 auto; }
+  .adm table { font-size: 14px; }
+  .adm .seg button { padding: 6px 8px; }
+}

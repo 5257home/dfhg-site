@@ -1,5 +1,5 @@
 // 鳳陽儀隊網站 Service Worker：讓網站可以安裝成 App，並在斷線時顯示看過的公開頁面
-const CACHE = "dfhg-v1";
+const CACHE = "dfhg-v2";
 const PRIVATE = /^\/(Admin|Attendance|Equipment)(\.html)?$/;   // 內部資料頁不快取
 
 self.addEventListener("install", e => {
