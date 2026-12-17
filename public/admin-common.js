@@ -2,6 +2,11 @@
 import { onUser, login, db, configured } from "./auth.js";
 import { doc, getDoc, setDoc, getDocs, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+
+
+const withTimeout = (p, ms = 10000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: "timeout" }), ms))]);
+const DB_HELP = "連不上資料庫。請到 Firebase 主控台確認：已在 dfhg 專案建立 Firestore Database，並已發布安全規則。";
+
 export const $ = id => document.getElementById(id);
 
 export function setState(text, withLogin) {
@@ -24,14 +29,14 @@ export function requireAdmin(onReady) {
     const email = (user.email || "").toLowerCase();
     try {
       const ref = doc(db, "admins", email);
-      let snap = await getDoc(ref);
+      let snap = await withTimeout(getDoc(ref));
       if (!snap.exists()) {
-        try { await setDoc(ref, { owner: true, addedBy: email, addedAt: serverTimestamp() }); snap = await getDoc(ref); }
-        catch { setState(`你的帳號（${email}）沒有查閱權限。需要權限請聯絡儀隊管理者。`); return; }
+        try { await withTimeout(setDoc(ref, { owner: true, addedBy: email, addedAt: serverTimestamp() })); snap = await withTimeout(getDoc(ref)); }
+        catch (e) { if (e.code === "timeout" || e.code === "unavailable") { setState(DB_HELP); return; } setState(`你的帳號（${email}）沒有查閱權限。需要權限請聯絡儀隊管理者。`); return; }
       }
       $("state").hidden = true; $("panel").hidden = false;
       await onReady({ email, owner: snap.data().owner === true });
-    } catch (e) { setState("無法確認權限：" + (e.code || e.message)); }
+    } catch (e) { setState((e.code === "timeout" || e.code === "unavailable") ? DB_HELP : "無法確認權限：" + (e.code || e.message)); }
   });
 }
 

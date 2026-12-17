@@ -99,6 +99,9 @@ import {
   serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+
+const withTimeout = (p, ms = 10000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: "timeout" }), ms))]);
+const DB_HELP = "連不上資料庫。請到 Firebase 主控台確認：已在 dfhg 專案建立 Firestore Database，並已發布安全規則。";
 const FIELDS = [["name","姓名"],["cohort","屆別"],["classSeat","班級座號"],["role","職務"],["phone","電話"],["emergency","緊急聯絡人"],["note","備註"]];
 const $ = id => document.getElementById(id);
 const stateBox = $("state"), panel = $("panel");
@@ -123,15 +126,15 @@ else onUser(async user => {
   const email = (user.email || "").toLowerCase();
   try {
     const ref = doc(db, "admins", email);
-    let snap = await getDoc(ref);
+    let snap = await withTimeout(getDoc(ref));
     if (!snap.exists()) {
       // 網站擁有者第一次登入：自動登記（其他帳號會被安全規則拒絕）
-      try { await setDoc(ref, { owner: true, addedBy: email, addedAt: serverTimestamp() }); snap = await getDoc(ref); }
-      catch { setState(`你的帳號（${email}）沒有查閱權限。需要權限請聯絡儀隊管理者。`); return; }
+      try { await withTimeout(setDoc(ref, { owner: true, addedBy: email, addedAt: serverTimestamp() })); snap = await withTimeout(getDoc(ref)); }
+      catch (e) { if (e.code === "timeout" || e.code === "unavailable") { setState(DB_HELP); return; } setState(`你的帳號（${email}）沒有查閱權限。需要權限請聯絡儀隊管理者。`); return; }
     }
     me = { email, owner: snap.data().owner === true };
   } catch (e) {
-    setState("無法確認權限：" + (e.code || e.message)); return;
+    setState((e.code === "timeout" || e.code === "unavailable") ? DB_HELP : "無法確認權限：" + (e.code || e.message)); return;
   }
   stateBox.hidden = true; panel.hidden = false;
   $("ownerPanel").hidden = !me.owner;
