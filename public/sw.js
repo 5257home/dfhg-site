@@ -1,9 +1,9 @@
 // 鳳陽儀隊網站 Service Worker：讓網站可以安裝成 App，並在斷線時顯示看過的公開頁面
-const CACHE = "dfhg-v3";
+const CACHE = "dfhg-v4";
 const PRIVATE = /^\/(Admin|Attendance|Equipment)(\.html)?$/;   // 內部資料頁不快取
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(["/", "/Common.css", "/auth.js", "/firebase-config.js", "/dfhglogo.png", "/icon-192.png"])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(["/", "/Common.css", "/auth.js", "/firebase-config.js", "/dfhglogo.png", "/icon-192.png", "/slider.js", "/slides/slide1.jpg"])).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

@@ -2,6 +2,7 @@
 // 內容存在 Firestore 的 site/{key}；所有人都能讀，只有管理者能寫。
 // 還沒編輯過的區塊會顯示網頁原本寫好的內容。
 import { db, onUser, configured } from "./auth.js";
+import { buildSlider } from "./slider.js";
 import {
   doc, getDoc, setDoc, addDoc, collection, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -9,7 +10,8 @@ import {
 // ---------- 每一頁有哪些可編輯區塊 ----------
 const VIDEO_LABEL = "影片";
 const PAGES = {
-  index:        [{ key: "bulletin", sel: "table.bulletin-table", type: "bulletin", label: "公佈欄" }],
+  index:        [{ key: "slides", sel: "#hero", type: "slides", label: "首頁輪播照片" },
+                 { key: "bulletin", sel: "table.bulletin-table", type: "bulletin", label: "公佈欄" }],
   ContactUs:    [{ key: "contact", sel: ".ContactUs-info", type: "fields", label: "聯絡資訊" }],
   Officers:     [{ key: "officers", sel: ".officer-container", type: "officers", label: "幹部介紹" }],
   HGHistory:    [{ key: "hg-history", sel: ".HGH-info", type: "text", label: "儀隊歷史" }],
@@ -26,6 +28,8 @@ const PAGES = {
 
 // 各類型的編輯欄位
 const SCHEMA = {
+  slides:    [{ k: "image", label: "照片（建議橫式，會自動縮成 1600 寬）", kind: "image" }, { k: "caption", label: "照片上的文字（可留空）", kind: "text" },
+              { k: "url", label: "點照片要前往的網址（可留空）", kind: "url" }],
   bulletin:  [{ k: "text", label: "內文", kind: "textarea" }, { k: "date", label: "日期", kind: "date" }],
   fields:    [{ k: "label", label: "項目", kind: "text", ph: "例：電話" }, { k: "value", label: "內容", kind: "text", ph: "例：02-29089627" }],
   officers:  [{ k: "photo", label: "照片", kind: "image" }, { k: "name", label: "姓名", kind: "text" }, { k: "role", label: "職務", kind: "text" },
@@ -195,6 +199,8 @@ async function parse(r, box) {
     }
     case "cards":
       return { items: [] };
+    case "slides":
+      return { items: [1, 2, 3, 4].map(i => ({ image: `slides/slide${i}.jpg`, caption: "", url: "" })) };
   }
 }
 
@@ -233,12 +239,17 @@ function render(r, box, data) {
           el("strong", {}, "執掌："), it.duty || "");
         const ig = String(it.ig || "").trim().replace(/^@/, "");
         if (ig) info.append(el("br"), el("strong", {}, "IG："), el("a", { href: "https://www.instagram.com/" + encodeURIComponent(ig) + "/", target: "_blank", rel: "noopener" }, "@" + ig));
-        const photo = safeUrl(it.photo, true);
-        return el("div", { class: "officer" }, photo ? el("img", { src: photo, alt: it.name || "" }) : null, info);
+        let photo = null;
+        if (it.photo) { photo = el("img", { alt: it.name || "" }); resolveImg(photo, it.photo); }
+        return el("div", { class: "officer" }, photo, info);
       }));
       break;
     case "text":
       box.replaceChildren(); textWithBreaks(box, data.text);
+      break;
+    case "slides":
+      box.dataset.cms = "1";
+      buildSlider(box, items.filter(it => it.image).map(it => ({ ...it, url: safeUrl(it.url) })), resolveImg);
       break;
     case "videos":
       box.replaceChildren(...items.map(it => {
@@ -254,9 +265,11 @@ function render(r, box, data) {
       break;
     case "cards":
       box.replaceChildren(...items.map(it => {
-        const img = safeUrl(it.image, true), url = safeUrl(it.url);
+        const url = safeUrl(it.url);
+        let img = null;
+        if (it.image) { img = el("img", { alt: it.title || "", loading: "lazy" }); resolveImg(img, it.image); if (url) img = el("a", { href: url, target: "_blank", rel: "noopener" }, img); }
         return el("article", { class: "cms-card" },
-          img ? (url ? el("a", { href: url, target: "_blank", rel: "noopener" }, el("img", { src: img, alt: it.title || "", loading: "lazy" })) : el("img", { src: img, alt: it.title || "", loading: "lazy" })) : null,
+          img,
           el("div", { class: "b" },
             el("h3", {}, it.title || ""),
             it.date ? el("div", { class: "d" }, fmtDate(it.date)) : null,
@@ -269,12 +282,27 @@ function render(r, box, data) {
 }
 function lines(text) { const f = document.createDocumentFragment(); textWithBreaks(f, text); return [f]; }
 
-// ---------- 上傳的檔案（存在 Firestore，700KB 以內） ----------
+// ---------- 上傳的照片與檔案（存在 Firestore 的 files，每個 700KB 以內） ----------
+const fileCache = new Map();
+function loadFile(id) {
+  if (!fileCache.has(id)) fileCache.set(id, getDoc(doc(db, "files", id)).then(s => s.exists() ? s.data() : null).catch(() => null));
+  return fileCache.get(id);
+}
+function resolveImg(img, src) {
+  const u = safeUrl(src, true);
+  if (u.startsWith("cmsfile:")) loadFile(u.slice(8)).then(f => { if (f && /^data:image\//.test(f.data)) img.src = f.data; });
+  else if (u) img.src = u;
+}
+async function uploadImage(dataUrl) {
+  const ref = await addDoc(collection(db, "files"), { name: "image.jpg", mime: "image/jpeg", size: Math.round(dataUrl.length * 0.75),
+    data: dataUrl, updatedAt: serverTimestamp(), updatedBy: me.email });
+  fileCache.set(ref.id, Promise.resolve({ data: dataUrl }));
+  return "cmsfile:" + ref.id;
+}
 async function downloadCmsFile(id, name) {
   try {
-    const s = await getDoc(doc(db, "files", id));
-    if (!s.exists()) { alert("找不到這個檔案。"); return; }
-    const f = s.data();
+    const f = await loadFile(id);
+    if (!f) { alert("找不到這個檔案。"); return; }
     const a = el("a", { href: f.data, download: f.name || name || "file" });
     document.body.append(a); a.click(); a.remove();
   } catch (e) { alert("下載失敗：" + (e.code || e.message)); }
@@ -288,7 +316,7 @@ async function resizeImage(file, max = 640, square = false) {
   const r = Math.min(1, max / Math.max(sw, sh));
   const c = el("canvas"); c.width = Math.round(sw * r); c.height = Math.round(sh * r);
   const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.82);
+  return c.toDataURL("image/jpeg", 0.8);
 }
 
 // ---------- 編輯視窗 ----------
@@ -314,6 +342,7 @@ function openEditor(r, box, current) {
       officers: "照片會自動縮小。換屆時直接修改或新增、刪除幹部。",
       downloads: "可直接上傳檔案（每個 700KB 以內），較大的檔案請放 Google 雲端硬碟後貼上分享連結。",
       cards: "照片會自動縮小。連結可放新聞網址、相簿或影片網址。",
+      slides: "建議用橫式照片（約 8:3 比例），會自動縮小。用 ↑ ↓ 調整播放順序。",
       fields: "例如：項目「電話」、內容「02-29089627」。信箱、網址、@IG 帳號會自動變成連結。",
     };
     panel.append(el("p", { class: "hint" }, hints[r.type] || ""));
@@ -328,11 +357,17 @@ function openEditor(r, box, current) {
         if (f.kind === "textarea") { const t = el("textarea", { rows: "3", placeholder: f.ph || "" }); t.value = item[f.k] || ""; inputs[f.k] = () => t.value.trim(); row.append(t); }
         else if (f.kind === "image") {
           let val = item[f.k] || "";
-          const thumb = el("img", { class: "cms-thumb", alt: "" }); if (val) thumb.src = safeUrl(val, true); else thumb.style.display = "none";
+          const thumb = el("img", { class: "cms-thumb", alt: "" }); if (val) resolveImg(thumb, val); else thumb.style.display = "none";
           const pick = el("input", { type: "file", accept: "image/*" });
           pick.onchange = async () => {
             const file = pick.files[0]; if (!file) return;
-            try { val = await resizeImage(file, r.type === "officers" ? 400 : 800, r.type === "officers"); thumb.src = val; thumb.style.display = ""; } catch { alert("無法讀取這張圖片。"); }
+            const maxSide = r.type === "officers" ? 400 : r.type === "slides" ? 1600 : 1000;
+            try {
+              const data = await resizeImage(file, maxSide, r.type === "officers");
+              thumb.src = data; thumb.style.display = ""; pick.disabled = true;
+              val = await uploadImage(data);
+            } catch (e) { alert("照片上傳失敗：" + (e.code || e.message || "無法讀取這張圖片")); }
+            finally { pick.disabled = false; }
           };
           const clear = el("button", { type: "button", class: "danger" }, "移除照片");
           clear.onclick = () => { val = ""; thumb.style.display = "none"; pick.value = ""; };
@@ -386,6 +421,7 @@ function openEditor(r, box, current) {
   save.onclick = async () => {
     const next = collect();
     if (r.type === "videos" && next.items.some(it => !youtubeId(it.url))) { alert("有影片網址無法辨識，請確認是 YouTube 網址。"); return; }
+    if (r.type === "slides" && !next.items.some(it => it.image)) { alert("輪播至少要有一張照片。"); return; }
     if (JSON.stringify(next).length > 900000) { alert("內容太大（多半是照片太多），請減少照片數量。"); return; }
     save.disabled = true; save.textContent = "儲存中…";
     try {
