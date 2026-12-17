@@ -51,6 +51,8 @@ function injectStyles() {
   const s = el("style", { id: "auth-style" });
   s.textContent = `
   .auth-box{display:inline-flex;align-items:center;gap:8px;margin-left:16px;margin-right:12px;vertical-align:middle;font-family:"Microsoft JhengHei",sans-serif;font-size:15px}
+  .install-btn{font:inherit;font-family:"Microsoft JhengHei",sans-serif;font-size:15px;cursor:pointer;border:0;background:#FF9900;color:#fff;border-radius:4px;padding:3px 10px;margin-left:16px;vertical-align:middle;line-height:1.4}
+  .install-btn:hover{background:#e57c00}
   .auth-box img{width:26px;height:26px;border-radius:50%}
   .auth-box button{font:inherit;cursor:pointer;border:1px solid #F26C0D;background:#fff;color:#F26C0D;border-radius:4px;padding:3px 10px;line-height:1.4}
   .auth-box button:hover{background:#F26C0D;color:#fff}
@@ -108,9 +110,47 @@ function addMenuItem() {
   menu.appendChild(li);
 }
 
+// ---- 安裝成 App（PWA） ----
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(e => console.warn("sw:", e));
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let installEvent = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvent = e; renderInstall(); });
+addEventListener("appinstalled", () => { installEvent = null; renderInstall(); });
+
+function showIOSGuide() {
+  injectStyles();
+  const wrap = el("div", { class: "inapp-notice", role: "dialog" });
+  const box = el("div");
+  box.appendChild(el("strong", {}, "把鳳陽儀隊加到主畫面"));
+  box.appendChild(el("p", {}, "1. 用 Safari 開啟這個網站"));
+  box.appendChild(el("p", {}, "2. 點下方的「分享」按鈕（方框加向上箭頭）"));
+  box.appendChild(el("p", {}, "3. 往下滑，選「加入主畫面」→ 右上角「新增」"));
+  const close = el("button", { type: "button" }, "知道了");
+  close.onclick = () => wrap.remove();
+  box.appendChild(close); wrap.appendChild(box); document.body.appendChild(wrap);
+}
+function renderInstall() {
+  const top = document.querySelector("div.top");
+  if (!top) return;
+  let b = top.querySelector(".install-btn");
+  const show = !standalone && !inAppBrowser && (installEvent || isIOS);
+  if (!show) { if (b) b.remove(); return; }
+  if (!b) {
+    b = el("button", { type: "button", class: "install-btn" }, "📲 安裝 App");
+    b.onclick = async () => {
+      if (installEvent) { installEvent.prompt(); await installEvent.userChoice; installEvent = null; renderInstall(); }
+      else showIOSGuide();
+    };
+    const box = top.querySelector(".auth-box");
+    box ? top.insertBefore(b, box) : top.appendChild(b);
+  }
+}
+
 function start() {
   addMenuItem();
   renderHeader(null);
+  renderInstall();
   if (!configured) return;
   onAuthStateChanged(auth, user => {
     currentUser = user;
